@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "ps4": { "command": "uv", "args": ["run", "--no-dev", "ps4-cheat-mcp"] }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "STAR WARS Jedi Survivor",
+  "id": "CUSA33778",
+  "version": "01.03",
+  "process": "eboot.bin",
+  "mods": [
+    {
+      "name": "Infinite Stims",
+      "description": "Healing stims refill to your current maximum. Does not need the Master Code. Made with ps4-cheat-mcp.",
+      "type": "checkbox",
+      "memory": [
+        {
+          "offset": "431B800",
+          "on": "41817F4CA0040000751E488D0D87BC4D0048398B60FBFFFF750E817B349A99193E75058B4BFC890B498B4D00483B4DD0E9CC5C1AFD",
+          "off": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        {
+          "offset": "14C14F9",
+          "on": "E902A3E502909090",
+          "off": "498B4D00483B4DD0"
+        }
+      ]
+    }
+  ],
+  "credits": [
+    "LeonardoLimaMH"
+  ]
+}
