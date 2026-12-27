@@ -174,6 +174,11 @@ class PS4Client:
             try:
                 try:
                     listener.bind(("0.0.0.0", self.debug_port))
+                except PermissionError as e:
+                    raise PS4Error(
+                        f"no permission to open local port {self.debug_port}. Android and Linux reserve ports "
+                        "below 1024 for root, and ps4debug always calls back on 755, so the debugger needs "
+                        "root here. Everything else works without it") from e
                 except OSError as e:
                     raise PS4Error(f"local port {self.debug_port} is unavailable: {e}") from e
                 listener.listen(1)
@@ -235,10 +240,27 @@ class PS4Client:
                 "regs": regs, "xmm": xmm}
 
 
+def local_ips() -> set[str]:
+    """This device's IPv4 addresses. On Android and many Linux systems the hostname only gives 127.0.0.1,
+    so also ask which address the default route uses (a UDP connect sends no packet)."""
+    ips = set()
+    try:
+        ips = {i[4][0] for i in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+    except OSError:
+        pass
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))
+            ips.add(s.getsockname()[0])
+        except OSError:
+            pass
+    return {ip for ip in ips if not ip.startswith("127.")}
+
+
 def discover(seconds: float = 4, port: int = 1010) -> list[str]:
     """ps4debug's own LAN discovery: a broadcast that the console echoes back."""
     magic = struct.pack("<I", 0xFFFFAAAA)
-    locals_ = {i[4][0] for i in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+    locals_ = local_ips()
     socks, found, end = [], set(), time.monotonic() + seconds
     try:
         for ip in locals_:

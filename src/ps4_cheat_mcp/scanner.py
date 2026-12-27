@@ -1,8 +1,10 @@
 """Value scanner. Runs on the PC: ps4debug 1.2's built-in scan re-reads the same page."""
 from __future__ import annotations
 
+import os
 import queue
 import re
+import sys
 import tempfile
 import threading
 import time
@@ -20,7 +22,10 @@ ABSOLUTE = {"equal", "not_equal", "greater", "less", "between"}
 RELATIVE = {"changed", "unchanged", "increased", "decreased", "increased_by", "decreased_by"}
 CHUNK = 4 << 20
 MAX_MATCHES = 30_000_000
-CONNECTIONS = 3  # measured on a real console: up to ~2x one connection, no gain beyond this
+# Measured on a real console: 3 is up to ~2x one connection, no gain beyond this. Android defaults to 1,
+# slower but gentler on ps4debug (a kernel panic of unconfirmed cause happened while testing there).
+CONNECTIONS = max(1, int(os.environ.get("PS4_MCP_CONNECTIONS") or
+                         (1 if hasattr(sys, "getandroidapilevel") else 3)))
 
 
 def data_regions(regions: list[Region], include_all: bool = False) -> list[Region]:

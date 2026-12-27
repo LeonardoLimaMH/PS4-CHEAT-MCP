@@ -26,14 +26,16 @@ Versão inicial (0.1.0), testada em **um** console, com `ps4debug` 1.3 e um jogo
 | Cheat em JSON no menu do GoldHEN | Testado em console real |
 | Congelar, desfazer, ponteiros, assinaturas e code caves | Testado só no PS4 simulado |
 | **Debugger** (`debug_attach`, `find_what_accesses`) | Testado só no PS4 simulado |
+| Android (Termux, sem root) | Testado em console real, exceto o debugger, que não funciona sem root |
 | PS5 | Não testado |
 
 ## Requisitos
-- PS4 desbloqueado, com o `ps4debug` carregado e na mesma rede do PC
-- [uv](https://docs.astral.sh/uv/), que baixa o Python e as dependências
+- PS4 desbloqueado, com o `ps4debug` carregado e na mesma rede do PC ou celular
+- No PC, [uv](https://docs.astral.sh/uv/), que baixa o Python e as dependências
+- No Android, [Termux](https://termux.dev); veja [Android](#android-termux-sem-root)
 - Um cliente MCP, como o [Claude Code](https://claude.com/claude-code)
 
-Desenvolvido e testado no Windows 11. Deve funcionar em Linux e macOS, mas isso não foi testado. No Linux, o
+Testado no Windows 11 e no Android, pelo Termux. Deve funcionar em Linux e macOS, mas isso não foi testado. No Linux, o
 debugger pode exigir permissão extra, porque usa a porta 755.
 
 ## Instalação
@@ -61,6 +63,39 @@ Em outros clientes MCP:
   }
 }
 ```
+
+### Android (Termux, sem root)
+Testado no Android com Python 3.14. Conexão, busca, leitura, escrita e cheats funcionam. **O debugger
+(`debug_attach`, `find_what_accesses`) não funciona sem root**, porque o Android reserva as portas abaixo de 1024 e
+o `ps4debug` usa a 755.
+
+Não use `uv sync` nem o `.mcp.json` da pasta: algumas dependências não têm binário para Android. Use os pacotes do
+Termux e compile só o `pydantic-core`. Deixe o ambiente fora de `/storage`, que não aceita links.
+
+1. Instale os pacotes e crie o ambiente:
+   ```
+   pkg update
+   pkg install git python python-numpy python-rpds-py python-cryptography rust maturin
+   git clone https://github.com/LeonardoLimaMH/PS4-CHEAT-MCP ~/PS4-CHEAT-MCP
+   python -m venv --system-site-packages ~/ps4mcp-venv
+   ~/ps4mcp-venv/bin/pip install "capstone>=5,<6"
+   ```
+2. Baixe do [PyPI](https://pypi.org/project/pydantic-core/#files) o código-fonte (`.tar.gz`) do `pydantic-core`, na
+   versão exigida pelo `pydantic` atual (2.50.5 para o 2.14.4). Extraia dentro da pasta do Termux e, na pasta
+   extraída, compile (cerca de 2 minutos):
+   ```
+   export ANDROID_API_LEVEL=24 CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_OPT_LEVEL=1
+   maturin build --release -i ~/ps4mcp-venv/bin/python -o ~/wheels
+   ~/ps4mcp-venv/bin/pip install ~/wheels/pydantic_core-*.whl
+   ~/ps4mcp-venv/bin/pip install --only-binary=:all: "mcp>=2.4,<3"
+   ```
+3. Registre o servidor:
+   ```
+   claude mcp add ps4 --scope user -e PYTHONPATH=$HOME/PS4-CHEAT-MCP/src -e PS4_MCP_CHEATS=$HOME/PS4-CHEAT-MCP/cheats -- ~/ps4mcp-venv/bin/python -m ps4_cheat_mcp.server
+   ```
+
+No Android, as buscas usam 1 conexão em vez de 3: ficam mais lentas, mas exigem menos do console. Para mudar, use
+`PS4_MCP_CONNECTIONS`.
 
 ## Primeiro cheat
 Abra o jogo offline, **salve** e peça:
@@ -149,6 +184,7 @@ Mesmo assim, o jogo pode travar ou o save pode ser afetado. Salve antes, de pref
 ## Problemas comuns
 | Problema | O que fazer |
 |---|---|
+| Debugger: "no permission to open local port 755" | No Android e no Linux, essa porta exige root. As outras ferramentas funcionam |
 | Não conecta | Confira se o `ps4debug` está carregado. O IP muda ao trocar entre Wi-Fi e cabo |
 | Nenhum jogo encontrado | Abra o jogo antes de `select_game` |
 | Tudo falha depois de reabrir o jogo | Chame `select_game` de novo |
@@ -160,6 +196,7 @@ Mesmo assim, o jogo pode travar ou o save pode ser afetado. Salve antes, de pref
 |---|---|
 | `PS4_IP` | IP padrão do console |
 | `PS4_MCP_CHEATS` | Pasta dos cheats (padrão: `cheats`) |
+| `PS4_MCP_CONNECTIONS` | Conexões por busca (padrão: 3, ou 1 no Android) |
 
 ## Desenvolvimento
 ```
