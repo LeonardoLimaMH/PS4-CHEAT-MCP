@@ -106,3 +106,13 @@ def test_cheat_roundtrip(game, tmp_path):
         s.save_cheat("01.00", "x", [{"address": hex(HEAP), "on": "00", "off": "00"}])
     with pytest.raises(ToolError):
         s.save_cheat("../../x", "x", patch)
+
+
+def test_huge_memory_map_is_listed_only_once(game, monkeypatch):
+    calls = []
+    real = s.S.client.maps
+    monkeypatch.setattr(s.S.client, "maps", lambda pid: calls.append(pid) or real(pid))
+    monkeypatch.setattr(s, "MANY_REGIONS", 0)
+    s.memory_map()
+    s.memory_map()
+    assert not calls

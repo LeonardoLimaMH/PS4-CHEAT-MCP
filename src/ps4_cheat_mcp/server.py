@@ -81,9 +81,16 @@ def addr(text: str) -> int:
     return value
 
 
+# ps4debug builds the whole map (58 bytes per region) inside SceShellCore, whose heap is 16 MB. Seen on a real
+# console: a 95,293-region request failed to allocate, SceShellCore segfaulted and the console had to be restarted.
+MANY_REGIONS = 40_000
+
+
 def refresh() -> list[Region]:
+    """The game's memory map. A very large one is listed only once per select_game."""
     c, pid = game()
-    S.regions = c.maps(pid)
+    if len(S.regions) <= MANY_REGIONS:
+        S.regions = c.maps(pid)
     return S.regions
 
 

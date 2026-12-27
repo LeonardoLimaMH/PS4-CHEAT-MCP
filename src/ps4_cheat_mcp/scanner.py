@@ -29,8 +29,10 @@ CONNECTIONS = max(1, int(os.environ.get("PS4_MCP_CONNECTIONS") or
 
 
 def data_regions(regions: list[Region], include_all: bool = False) -> list[Region]:
+    # 0x10/0x20 mark GPU-mapped memory. A game hit a GPU page fault while a scan was reading it (cause not
+    # proven), and the values found so far all live in CPU-only memory, so it is skipped by default.
     return [r for r in regions if r.prot & 3 == 3 and
-            (include_all or not (r.prot & 4 or r.name.lower().endswith((".sprx", ".prx"))))]
+            (include_all or not (r.prot & 0x34 or r.name.lower().endswith((".sprx", ".prx"))))]
 
 
 def code_regions(regions: list[Region], include_all: bool = False) -> list[Region]:

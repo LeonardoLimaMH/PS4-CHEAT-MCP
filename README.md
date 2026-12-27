@@ -25,8 +25,8 @@ Versão inicial (0.1.0), testada em **um** console, com `ps4debug` 1.3 e um jogo
 | Escrita e ativação de cheats | Testado em console real |
 | Cheat em JSON no menu do GoldHEN | Testado em console real |
 | Congelar, desfazer, ponteiros, assinaturas e code caves | Testado só no PS4 simulado |
-| **Debugger** (`debug_attach`, `find_what_accesses`) | Testado só no PS4 simulado |
-| Android (Termux, sem root) | Testado em console real, exceto o debugger, que não funciona sem root |
+| **Debugger** | Anexar, vigiar escrita e desligar testados em console real, pela biblioteca (`client.py`) no Android com root. As ferramentas `debug_attach` e `find_what_accesses` só no PS4 simulado |
+| Android (Termux) | Testado em console real. Só o debugger exige root |
 | PS5 | Não testado |
 
 ## Requisitos
@@ -64,10 +64,9 @@ Em outros clientes MCP:
 }
 ```
 
-### Android (Termux, sem root)
-Testado no Android com Python 3.14. Conexão, busca, leitura, escrita e cheats funcionam. **O debugger
-(`debug_attach`, `find_what_accesses`) não funciona sem root**, porque o Android reserva as portas abaixo de 1024 e
-o `ps4debug` usa a 755.
+### Android (Termux)
+Testado no Android com Python 3.14. Conexão, busca, leitura, escrita e cheats funcionam sem root. O debugger
+exige root; veja [Debugger no Android](#debugger-no-android-com-root).
 
 Não use `uv sync` nem o `.mcp.json` da pasta: algumas dependências não têm binário para Android. Use os pacotes do
 Termux e compile só o `pydantic-core`. Deixe o ambiente fora de `/storage`, que não aceita links.
@@ -171,6 +170,40 @@ travar e talvez seja preciso reiniciar o console.** No Windows, em um PowerShell
 New-NetFirewallRule -DisplayName "ps4debug" -Direction Inbound -Protocol TCP -LocalPort 755 -RemoteAddress 192.168.x.x -Action Allow
 ```
 
+### Debugger no Android com root
+O `ps4debug` sempre liga de volta na porta 755, que o Android reserva ao root. Em vez de rodar o projeto como root,
+desvie essa porta para uma comum, só para o IP do PS4 (celular no Wi-Fi):
+
+```
+su -c 'iptables -t nat -A PREROUTING -i wlan0 -p tcp -s IP_DO_PS4 --dport 755 -j REDIRECT --to-ports 7755'
+```
+
+Registre o servidor com `PS4_MCP_DEBUG_PORT=7755`. Ao terminar, remova a regra trocando `-A` por `-D`. Ela também
+some ao reiniciar o celular.
+
+Para testar o caminho sem tocar no jogo, abra a porta 7755 no celular e use o FTP do GoldHEN em modo ativo
+(`PORT`), apontando para a porta 755 do celular: se a conexão chegar, a regra funciona.
+
+## Estabilidade do console
+Observado em um console (FW 9.00). Cada item tem o seu grau de certeza:
+
+- **Mapa de memória muito grande derruba o console.** O `ps4debug` monta a resposta dentro do `SceShellCore`, que
+  tem 16 MB de heap. Com 95.293 regiões, a alocação falhou, o processo caiu e foi preciso reiniciar (confirmado no
+  log do kernel). O servidor agora pede o mapa uma só vez por `select_game` quando há mais de 40.000 regiões. O
+  primeiro pedido ainda pode falhar.
+- **Memória compartilhada com a GPU.** Um jogo teve uma falha de página da GPU durante uma busca que lia essa
+  memória. A causa não foi provada. Por precaução, as buscas agora a ignoram (bits `0x10`/`0x20` da proteção).
+- O log do kernel do GoldHEN (porta 3232) ajuda a descobrir a causa de uma queda. Grave-o antes de testar.
+
+## Quando o número não se deixa achar
+Alguns valores são recalculados pelo jogo (no teste: saldo de loja = coletado menos gasto). Alterar a cópia não
+adianta, porque ela é sobrescrita. Em jogos Unreal Engine 4, o caminho que funcionou foi:
+
+1. Achar uma cópia pela busca e vigiar quem escreve nela com o debugger.
+2. Ler a tabela de nomes da engine (`FNamePool`) para saber o que são os identificadores ao redor.
+3. Achar a função de script (Blueprint) que calcula o valor e interceptar a gravação do resultado, comparando o
+   **nome** da função, e não o índice.
+
 ## Segurança
 - Só processos `eboot*` (jogos) podem ser selecionados.
 - Cada escrita guarda os bytes anteriores, exceto as repetições do congelamento.
@@ -184,7 +217,8 @@ Mesmo assim, o jogo pode travar ou o save pode ser afetado. Salve antes, de pref
 ## Problemas comuns
 | Problema | O que fazer |
 |---|---|
-| Debugger: "no permission to open local port 755" | No Android e no Linux, essa porta exige root. As outras ferramentas funcionam |
+| Debugger: "no permission to open local port 755" | No Android e no Linux, essa porta exige root. No Android, veja [Debugger no Android](#debugger-no-android-com-root) |
+| O console trava ao listar a memória ou buscar | Veja [Estabilidade do console](#estabilidade-do-console) |
 | Não conecta | Confira se o `ps4debug` está carregado. O IP muda ao trocar entre Wi-Fi e cabo |
 | Nenhum jogo encontrado | Abra o jogo antes de `select_game` |
 | Tudo falha depois de reabrir o jogo | Chame `select_game` de novo |
@@ -197,6 +231,7 @@ Mesmo assim, o jogo pode travar ou o save pode ser afetado. Salve antes, de pref
 | `PS4_IP` | IP padrão do console |
 | `PS4_MCP_CHEATS` | Pasta dos cheats (padrão: `cheats`) |
 | `PS4_MCP_CONNECTIONS` | Conexões por busca (padrão: 3, ou 1 no Android) |
+| `PS4_MCP_DEBUG_PORT` | Porta local do debugger (padrão: 755) |
 
 ## Desenvolvimento
 ```

@@ -6,6 +6,7 @@ from fake_ps4 import CODE, DATA, HEAP
 from mcp.server.mcpserver.exceptions import ToolError
 
 from ps4_cheat_mcp import scanner, server as s
+from ps4_cheat_mcp.client import Region
 
 
 def test_exact_scan_narrows_across_chunks(game):
@@ -77,3 +78,10 @@ def test_adjacent_regions_are_merged_and_large_ones_can_be_skipped(game):
         game.put(a, struct.pack("<i", 777))
     r = s.scan_start("i32", value=777, max_region_kb=256)
     assert [x["address"] for x in r["results"]] == [hex(DATA + 8)]
+
+
+def test_data_regions_skip_gpu_memory():
+    regions = [Region("", 0x1000, 0x2000, 0, 0x3), Region("", 0x2000, 0x3000, 0, 0x33),
+               Region("", 0x3000, 0x4000, 0, 0x13)]
+    assert [r.start for r in scanner.data_regions(regions)] == [0x1000]
+    assert len(scanner.data_regions(regions, include_all=True)) == 3
