@@ -184,6 +184,59 @@ some ao reiniciar o celular.
 Para testar o caminho sem tocar no jogo, abra a porta 7755 no celular e use o FTP do GoldHEN em modo ativo
 (`PORT`), apontando para a porta 755 do celular: se a conexão chegar, a regra funciona.
 
+## Fazer um mod menu
+Um cheat em JSON se liga pelo menu do GoldHEN. Um **mod menu** é um plugin `.prx` que roda dentro do jogo e liga os
+cheats por um atalho no controle. Há um exemplo completo, com painel na tela, para Jedi: Survivor 01.03:
+[Jedi Menu](https://github.com/LeonardoLimaMH/MyCheats/tree/main/PS4/CUSA33778/modmenu). O README dele tem os comandos
+para montar as ferramentas no Android (Termux). Este servidor MCP **não** gera o plugin: ele ajuda a achar e testar o que
+vai dentro dele.
+
+### Ferramentas
+- [GoldHEN Plugins SDK](https://github.com/GoldHEN/GoldHEN_Plugins_SDK): hooks, patches e acesso à memória
+- [OpenOrbis](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain): cabeçalhos e bibliotecas do PS4
+- [create-fself](https://github.com/OpenOrbis/create-fself): gera o `.prx`
+- `clang` e `ld.lld`
+- [Exemplos oficiais de plugins](https://github.com/GoldHEN/GoldHEN_Plugins_Repository)
+
+### Passo a passo
+Faça uma etapa por vez e teste cada uma no console antes da próxima.
+
+1. **Cheats primeiro.** Ache e teste cada cheat com o MCP e salve no JSON. O menu só liga e desliga o que já funciona.
+2. **Plugin mínimo.** Mostre uma notificação em `plugin_load`. Isso prova a compilação e o carregamento.
+3. **Instale.** Com o jogo fechado, envie o `.prx` para `/data/GoldHEN/plugins/`. Guarde uma cópia do
+   `/data/GoldHEN/plugins.ini`, acrescente o trecho abaixo e ative o Plugins Loader no GoldHEN.
+   ```
+   [CUSA00000]
+   /data/GoldHEN/plugins/meu_menu.prx
+   ```
+4. **Controle.** Intercepte `scePadRead` e `scePadReadState`, como no exemplo `gamepad_helper`. Use uma combinação que
+   o jogo não use (por exemplo L3 + R3) e, com o menu aberto, zere botões e analógicos antes de devolver ao jogo.
+5. **Ligar e desligar.** Grave com `sys_sdk_proc_rw`. Antes de escrever, confira se os bytes atuais são os originais
+   (ou os do cheat). Ao ligar, grave o code cave antes do desvio; ao desligar, devolva só o desvio.
+6. **Interface.** Comece com notificações. Depois desenhe o painel.
+
+### Desenhar o painel em jogos Unreal
+Em vez de escrever no framebuffer, deixe o próprio jogo desenhar:
+1. Pelas tabelas de reflexão, ache as funções `DrawRect` e `DrawText` da classe `HUD` e, nelas, a função nativa que
+   cada uma chama.
+2. Com o jogo aberto, ache o objeto da HUD e a tabela de funções (vtable) dele.
+3. Ache nessa tabela a função chamada a cada quadro para desenhar (`PostRender`) e troque a entrada pela sua: chame a
+   original e desenhe depois.
+
+Os endereços e a posição do `Canvas` dentro da HUD mudam de jogo para jogo e de versão para versão. Confira os bytes
+antes de trocar a entrada e, se não baterem, não instale o painel.
+
+### Cuidados que aprendemos
+- **Alinhe a pilha.** Compile com `-mstackrealign` e marque as funções chamadas pelo GoldHEN ou pelo jogo com
+  `__attribute__((force_align_arg_pointer))`. Sem isso o jogo quebrou com `SIGBUS` ao carregar o plugin.
+- **Confira o `title_id` e a versão** do jogo antes de aplicar qualquer coisa.
+- **Teste a lógica fora do console**, com memória simulada. Isso não substitui o teste no PS4: o erro de alinhamento
+  acima passou por todos os testes.
+- **O FTP do GoldHEN descriptografa o arquivo ao baixar.** Compare o tamanho, não o conteúdo.
+- **Se o jogo não abrir**, tire as linhas do plugin do `plugins.ini` por FTP.
+- **Não ligue o mesmo cheat** pelo menu do GoldHEN e pelo plugin.
+- **Não publique bytes de cheats de outras pessoas** sem permissão.
+
 ## Estabilidade do console
 Observado em um console (FW 9.00). Cada item tem o seu grau de certeza:
 
