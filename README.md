@@ -226,6 +226,34 @@ Em vez de escrever no framebuffer, deixe o próprio jogo desenhar:
 Os endereços e a posição do `Canvas` dentro da HUD mudam de jogo para jogo e de versão para versão. Confira os bytes
 antes de trocar a entrada e, se não baterem, não instale o painel.
 
+### Chamar funções do próprio jogo
+Alguns recursos não saem só trocando bytes: teleportar, salvar ou viajar é mais seguro pedindo ao jogo que faça. O
+exemplo é o `main.c` e o `local.h` do Jedi Menu. Os passos valem para jogos Unreal.
+
+**Regra principal:** chame na thread do jogo. O controle só registra o pedido; quem executa é o seu hook de
+`PostRender`, no quadro seguinte.
+
+1. **Ache a função pelo nome.** As tabelas de reflexão ligam o nome a uma função `exec`, que lê os argumentos e chama a
+   função nativa. É a nativa que você quer. A reflexão também informa os parâmetros e a posição dos campos.
+2. **Entenda os argumentos no disassembly.** O primeiro costuma ser o próprio objeto (`rdi`). Vetores podem ir por
+   ponteiro e estruturas grandes, como um `FTransform`, vão por valor na pilha.
+3. **Funções virtuais:** chame pela entrada da tabela do objeto e confira se ela aponta para o endereço esperado. Isso
+   também evita chamar a função no objeto errado, como uma montaria no lugar do personagem.
+4. **Funções Blueprint** não têm código nativo. Chame `ProcessEvent(objeto, função, parâmetros)`, outra entrada da
+   tabela do objeto. Para achar a posição dela, veja como o jogo dispara um evento, por exemplo `ReceiveDrawHUD` na HUD.
+5. **Ache os objetos na hora do pedido.** Percorra a lista global de objetos (`GUObjectArray`) e compare o nome da
+   classe. Endereços de objetos e índices de nomes mudam a cada abertura e a cada mapa: não os fixe no código.
+6. **Ensaie lendo.** Com o jogo aberto, refaça pelo MCP o mesmo caminho de ponteiros do plugin, só lendo, antes de
+   instalar.
+
+**Procure quem o jogo usa.** No Jedi: Survivor, chamar a função do mapa abria a viagem rápida, mas escolher o destino
+não fazia nada. Lendo os eventos do objeto com o mapa aberto do jeito normal, vimos que um gerenciador se inscrevia
+neles. Chamar a função de abertura do gerenciador resolveu. Se uma chamada funciona pela metade, compare o estado do
+jogo com o do caminho normal.
+
+Também convém saber o que a função **não** faz: a de salvar aceita uma posição, mas ao carregar o jogo colocou o
+personagem no último ponto de meditação. Teste o resultado, não só a chamada.
+
 ### Cuidados que aprendemos
 - **Alinhe a pilha.** Compile com `-mstackrealign` e marque as funções chamadas pelo GoldHEN ou pelo jogo com
   `__attribute__((force_align_arg_pointer))`. Sem isso o jogo quebrou com `SIGBUS` ao carregar o plugin.
